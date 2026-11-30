@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroLens - Research Dashboard</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  :root { --bg:#0f1220; --card:#181c30; --ink:#e8ebf7; --muted:#9aa3c7; --brand:#7c8cff; --ok:#4cd18a; --warn:#ffb454; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f5f6fb; --card:#fff; --ink:#161a2e; --muted:#566; --brand:#4455e8; } }
+  * { box-sizing: border-box } body { margin:0; font:15px/1.5 system-ui,sans-serif; background:var(--bg); color:var(--ink) }
+  header { padding:20px 24px; border-bottom:1px solid #8883 } h1 { margin:0; font-size:20px } header p { margin:2px 0 0; color:var(--muted) }
+  nav { display:flex; gap:6px; padding:12px 24px; flex-wrap:wrap } nav button { background:var(--card); color:var(--ink); border:1px solid #8883; border-radius:8px; padding:8px 14px; cursor:pointer }
+  nav button[aria-selected=true] { background:var(--brand); color:#fff; border-color:var(--brand) } nav button:focus-visible, input:focus-visible { outline:2px solid var(--brand); outline-offset:2px }
+  main { padding:0 24px 40px; max-width:1200px } section { display:none } section.on { display:block }
+  .card { background:var(--card); border-radius:12px; padding:16px; margin:12px 0; border:1px solid #8882 }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:end } label { display:flex; flex-direction:column; font-size:13px; color:var(--muted); gap:4px }
+  input { background:var(--bg); color:var(--ink); border:1px solid #8885; border-radius:6px; padding:6px 8px }
+  .go { background:var(--brand); color:#fff; border:0; border-radius:8px; padding:9px 16px; cursor:pointer }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px } .hm { height:230px } pre { white-space:pre-wrap; margin:0; font-size:13px }
+  table { border-collapse:collapse; width:100% } td,th { padding:4px 8px; border-bottom:1px solid #8883; text-align:left; font-size:13px }
+  .pill { display:inline-block; padding:2px 10px; border-radius:99px; font-size:12px; background:#8883 } .flag { background:var(--warn); color:#000 }
+</style>
+</head>
+<body>
+<header><h1>NeuroLens</h1><p>Why did the model predict that - and should you trust it?</p></header>
+<nav role="tablist" aria-label="Sections"></nav>
+<main>
+  <section id="image"><div class="card"><div class="row">
+    <label>Test image index<input id="idx" type="number" min="0" value="0"></label>
+    <label>Input noise (0-1)<input id="noise" type="number" min="0" max="1" step="0.05" value="0"></label>
+    <button class="go" id="run-image">Analyse</button></div></div>
+    <div class="card" id="image-summary" aria-live="polite">Pick an image and press Analyse.</div>
+    <div class="grid" id="image-maps"></div><div class="card" id="image-faith"></div></section>
+  <section id="text"><div class="card"><div class="row"><label style="flex:1">Review (vocabulary: good/bad/great/awful..., not, never)
+    <input id="txt" value="the movie was not good" style="width:100%"></label><button class="go" id="run-text">Explain</button></div></div>
+    <div class="card" id="text-out" aria-live="polite"></div></section>
+  <section id="mech"><div class="card"><button class="go" id="run-mech">Run activation patching on the text transformer</button></div>
+    <div class="grid"><div class="card"><div id="patch" class="hm"></div></div><div class="card"><div id="ablate" class="hm"></div></div></div></section>
+  <section id="exp"><div class="card"><div class="row"><label>Modality<input id="mod" value="tabular"></label><label>Epochs<input id="ep" type="number" value="15"></label>
+    <button class="go" id="run-exp">Compare small vs. wide</button></div></div><div class="card"><table id="exp-table"></table></div></section>
+  <section id="report"><div class="card"><pre id="report-md">Loading...</pre></div></section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const tabs = [["image","Image explanations"],["text","Text explanations"],["mech","Mechanistic lab"],["exp","Experiments"],["report","Research report"]];
+const nav = $("nav");
+tabs.forEach(([id,label],i) => { const b=document.createElement("button"); b.textContent=label; b.role="tab"; b.setAttribute("aria-selected", i===0);
+  b.onclick=()=>show(id); b.dataset.id=id; nav.append(b); });
+function show(id){ document.querySelectorAll("section").forEach(s=>s.classList.toggle("on", s.id===id));
+  nav.querySelectorAll("button").forEach(b=>b.setAttribute("aria-selected", b.dataset.id===id)); if(id==="report") loadReport(); }
+show("image");
+const post = (u,b) => fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(async r=>{ if(!r.ok) throw new Error((await r.json()).detail||r.status); return r.json(); });
+const layout = t => ({title:{text:t,font:{size:12}},margin:{t:30,l:20,r:10,b:20},paper_bgcolor:"rgba(0,0,0,0)",font:{color:getComputedStyle(document.body).color},yaxis:{autorange:"reversed"}});
+
+$("#run-image").onclick = async () => {
+  const body = {index:+$("#idx").value, noise:+$("#noise").value};
+  try {
+    const [p,e,u] = await Promise.all([post("/api/image/predict",body), post("/api/image/explain",body), post("/api/image/uncertainty",body)]);
+    $("#image-summary").innerHTML = `True label <b>${p.label}</b> &middot; predicted <b>${p.prediction}</b> (confidence ${(u.confidence*100).toFixed(1)}%)
+      &middot; entropy ${u.entropy.toFixed(3)} &middot; epistemic MI ${u.epistemic_mutual_info.toFixed(3)} <span class="pill ${u.flag_for_review?'flag':''}">${u.flag_for_review?'flag for human review':'auto-accept'}</span>`;
+    const g = $("#image-maps"); g.innerHTML = "";
+    const add = (name, z, scale) => { const d=document.createElement("div"); d.className="card"; d.innerHTML=`<div class="hm"></div>`; g.append(d);
+      Plotly.newPlot(d.firstChild,[{z,type:"heatmap",colorscale:scale,showscale:false}],layout(name),{displayModeBar:false}); };
+    add("input", p.image, "Greys"); Object.entries(e.maps).forEach(([k,z]) => add(k, z, "RdBu"));
+    $("#image-faith").innerHTML = "<table><tr><th>method</th><th>deletion AUC (lower = more faithful)</th><th>insertion AUC (higher = more faithful)</th></tr>" +
+      Object.entries(e.faithfulness).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.deletion_auc.toFixed(3)}</td><td>${v.insertion_auc.toFixed(3)}</td></tr>`).join("") + "</table>";
+  } catch(err) { $("#image-summary").textContent = "Error: " + err.message; }
+};
+$("#run-text").onclick = async () => {
+  try { const r = await post("/api/text/explain",{text:$("#txt").value});
+    const mx = Math.max(...r.integrated_gradients.map(Math.abs), 1e-9);
+    const chip = (t,v) => `<span style="padding:3px 8px;border-radius:6px;margin:2px;display:inline-block;background:${v>=0?'rgba(76,209,138,'+Math.abs(v)/mx+')':'rgba(255,100,100,'+Math.abs(v)/mx+')'}">${esc(t)}</span>`;
+    $("#text-out").innerHTML = `Prediction: <b>${r.prediction}</b> (p=${Math.max(...r.probabilities).toFixed(3)})<p>Integrated Gradients</p>${r.tokens.map((t,i)=>chip(t,r.integrated_gradients[i])).join("")}<p>Occlusion</p>${r.tokens.map((t,i)=>chip(t,r.occlusion[i])).join("")}`;
+  } catch(err) { $("#text-out").textContent = "Error: " + err.message; } };
+$("#run-mech").onclick = async () => { const r = await fetch("/api/text/patching").then(r=>r.json());
+  Plotly.newPlot("patch",[{z:r.patch_recovery,type:"heatmap",colorscale:"Magma"}],layout("Patching recovery (layer x head)"),{displayModeBar:false});
+  Plotly.newPlot("ablate",[{z:r.ablation_drop,type:"heatmap",colorscale:"Magma"}],layout("Ablation accuracy drop"),{displayModeBar:false}); };
+$("#run-exp").onclick = async () => { try { const rows = await post("/api/experiments/run",{modality:$("#mod").value,epochs:+$("#ep").value,seeds:[0,1]});
+  $("#exp-table").innerHTML = "<tr><th>arch</th><th>params</th><th>accuracy</th><th>ECE</th><th>NLL</th></tr>"+rows.map(r=>`<tr><td>${esc(r.architecture)}</td><td>${r.params}</td><td>${r.accuracy.toFixed(4)}</td><td>${r.ece.toFixed(4)}</td><td>${r.nll.toFixed(4)}</td></tr>`).join("");
+  } catch(err) { $("#exp-table").innerHTML = "<tr><td>Error: "+esc(err.message)+"</td></tr>"; } };
+async function loadReport(){ $("#report-md").textContent = await fetch("/api/report").then(r=>r.text()); }
+</script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "neurolens"
+version = "0.1.0"
+description = "Multimodal AI interpretability and reliability platform: explanations, mechanistic analysis and uncertainty."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["numpy>=1.26", "pandas>=2.0", "scikit-learn>=1.4", "scipy>=1.11", "torch>=2.2"]
+
+[project.optional-dependencies]
+xai = ["shap>=0.45", "lime>=0.2", "captum>=0.7"]
+api = ["fastapi>=0.110", "uvicorn>=0.29", "pydantic>=2"]
+viz = ["matplotlib>=3.8", "plotly>=5.20"]
+hf = ["transformers>=4.40"]
+track = ["mlflow>=2.10", "wandb>=0.16"]
+dev = ["pytest>=8", "pytest-cov", "httpx", "ruff"]
+all = ["neurolens[xai,api,viz,dev]"]
+
+[project.scripts]
+neurolens-api = "neurolens.api.run:main"
+
+[tool.setuptools.packages.find]
+include = ["neurolens*"]
+
+[tool.setuptools.package-data]
+"neurolens.api" = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::UserWarning", "ignore::FutureWarning", "ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501", "E702", "E741", "E731", "B905"]
