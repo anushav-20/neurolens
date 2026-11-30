@@ -18,9 +18,14 @@ It has three parts:
 
 ---
 
+**▶ Run it:** `pip install -e ".[all]" && neurolens-api`, then open http://127.0.0.1:8000 — no data download or GPU needed.
+
+---
+
 ## Contents
 
 - [Why I built this](#why-i-built-this)
+- [Screenshots](#screenshots)
 - [Results](#results)
 - [Features](#features)
 - [How it works](#how-it-works)
@@ -69,6 +74,25 @@ Saliency and Grad-CAM are barely better than random on this (8×8) task. **Grad�
 **RQ5 — Can uncertainty flag unreliable predictions?** A 5-member deep ensemble is the best signal. Under noise σ = 0.4 (accuracy 0.82), flagging the 20% most-uncertain predictions catches **56%** of errors with the ensemble vs 41% (max softmax) and 38% (MC dropout); ensemble mutual information detects uniform-noise OOD inputs with AUROC **0.994**. Bayes-by-backprop on tabular data is accurate and calibrated (0.982 / ECE 0.020) but a **poor OOD detector** (AUROC 0.565) — ReLU networks extrapolate confidently.
 
 Also in [RESULTS.md](docs/results/RESULTS.md): a controlled small-vs-wide architecture comparison for each modality (3 seeds). Notable finding while building the text explainer: occlusion yields exactly zero for saturated predictions (p ≈ 1), while Integrated Gradients still assigns the sentiment word large attribution — a concrete reason not to rely on one method.
+
+## Screenshots
+
+### Dashboard
+
+| | |
+| --- | --- |
+| ![Image explanations](docs/screenshots/image-explanations.webp) **Image explanations:** six attribution methods side by side with faithfulness scores, uncertainty and a review flag | ![Text explanations](docs/screenshots/text-explanations.webp) **Text explanations:** Integrated Gradients and occlusion per token |
+| ![Mechanistic lab](docs/screenshots/mechanistic-lab.webp) **Mechanistic lab:** head-level activation patching vs. ablation | ![Experiments](docs/screenshots/experiments.webp) **Experiments:** controlled small-vs-wide comparison |
+| ![Report](docs/screenshots/report.webp) **Research report** generated from the experiment results | ![Mobile](docs/screenshots/mobile.webp) **Mobile layout** (390 px) |
+
+### Research figures
+
+| | |
+| --- | --- |
+| ![RQ1](docs/screenshots/rq1-agreement.webp) RQ1: agreement between explanation methods | ![RQ2](docs/screenshots/rq2-patching.webp) RQ2: patching recovery vs. ablation damage |
+| ![RQ3](docs/screenshots/rq3-reliability.webp) RQ3: reliability diagram under noise | ![RQ4](docs/screenshots/rq4-stability.webp) RQ4: explanation stability under noise |
+
+---
 
 ## Features
 
