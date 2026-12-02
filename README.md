@@ -25,13 +25,14 @@ It has three parts:
 ## Contents
 
 - [Why I built this](#why-i-built-this)
-- [Screenshots](#screenshots)
 - [Results](#results)
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [How it works](#how-it-works)
 - [Quick start](#quick-start)
 - [Scripts](#scripts)
 - [Project structure](#project-structure)
+- [Architecture](#architecture)
 - [Testing](#testing)
 - [Security](#security)
 - [Deployment](#deployment)
@@ -183,6 +184,28 @@ neurolens/
 ├── docs/                            ARCHITECTURE.md, DECISIONS.md, results/
 └── .github/workflows/               ci.yml, publish.yml
 ```
+
+## Architecture
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│ api/            FastAPI + static dashboard                              │
+├────────────────────────────────────────────────────────────────────────┤
+│ research.py     The five research questions                             │
+│ experiments/    runner · tracker (JSONL/MLflow) · report                │
+├────────────────────────────────────────────────────────────────────────┤
+│ xai/            attributions · blackbox (SHAP, LIME) · metrics          │
+│ mech/           hooks · circuits (patching, ablation, error units)      │
+│ uncertainty/    estimators · reliability (ECE, OOD, selective)          │
+├────────────────────────────────────────────────────────────────────────┤
+│ models.py       SmallCNN · TabularMLP · TinyTransformerClassifier       │
+│ data.py         offline image / tabular / text datasets, OOD generators │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+Dependencies point **downwards only**; `xai`, `mech` and `uncertainty` are independent of each other.
+
+More detail, including the reasoning behind the main choices, is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## Testing
 
